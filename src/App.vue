@@ -150,10 +150,59 @@ const toolCategories: ToolCategory[] = [
 // 特殊工具ID，用于标识"全部工具"视图
 const ALL_TOOLS_VIEW_ID = 'all-tools-view'
 
+// 最近使用工具存储
+const RECENT_TOOLS_KEY = 'recent-tools'
+const MAX_RECENT_TOOLS = 10
+
 // 搜索相关
 const searchQuery = ref('')
 const selectedToolId = ref(ALL_TOOLS_VIEW_ID)
 const expandedCategories = ref<Set<string>>(new Set())
+
+// 最近使用的工具ID列表，按使用时间倒序排列
+const recentToolIds = ref<string[]>([])
+
+// 从本地存储加载最近使用工具
+const loadRecentTools = () => {
+  try {
+    const saved = localStorage.getItem(RECENT_TOOLS_KEY)
+    if (saved) {
+      recentToolIds.value = JSON.parse(saved)
+    }
+  } catch (error) {
+    console.error('Failed to load recent tools:', error)
+    recentToolIds.value = []
+  }
+}
+
+// 保存最近使用工具到本地存储
+const saveRecentTools = () => {
+  try {
+    localStorage.setItem(RECENT_TOOLS_KEY, JSON.stringify(recentToolIds.value))
+  } catch (error) {
+    console.error('Failed to save recent tools:', error)
+  }
+}
+
+// 更新最近使用工具列表
+const updateRecentTools = (toolId: string) => {
+  // 移除已存在的工具ID
+  const index = recentToolIds.value.indexOf(toolId)
+  if (index > -1) {
+    recentToolIds.value.splice(index, 1)
+  }
+
+  // 添加到列表开头
+  recentToolIds.value.unshift(toolId)
+
+  // 限制列表长度
+  if (recentToolIds.value.length > MAX_RECENT_TOOLS) {
+    recentToolIds.value = recentToolIds.value.slice(0, MAX_RECENT_TOOLS)
+  }
+
+  // 保存到本地存储
+  saveRecentTools()
+}
 
 // 计算属性：搜索过滤后的工具
 const filteredTools = computed(() => {
@@ -225,10 +274,44 @@ if (allToolsCategory) {
   allToolsCategory.tools = allTools
 }
 
+// 加载最近使用工具
+loadRecentTools()
+
+// 计算属性：按最近使用排序的所有工具
+const sortedTools = computed(() => {
+  const allTools = toolCategories[0].tools
+
+  // 复制工具数组，避免修改原数组
+  const toolsCopy = [...allTools]
+
+  // 按最近使用顺序排序
+  return toolsCopy.sort((a, b) => {
+    const indexA = recentToolIds.value.indexOf(a.id)
+    const indexB = recentToolIds.value.indexOf(b.id)
+
+    // 最近使用的工具排在前面
+    if (indexA !== -1 && indexB !== -1) {
+      return indexA - indexB
+    }
+
+    // 只有一个在最近使用列表中，优先显示
+    if (indexA !== -1) return -1
+    if (indexB !== -1) return 1
+
+    // 都不在最近使用列表中，按名称排序
+    return a.name.localeCompare(b.name)
+  })
+})
+
 // 切换工具
 const selectTool = (toolId: string) => {
   selectedToolId.value = toolId
   searchQuery.value = ''
+
+  // 只有当切换到具体工具时，才记录使用历史
+  if (toolId !== ALL_TOOLS_VIEW_ID) {
+    updateRecentTools(toolId)
+  }
 }
 
 // 切换分类展开/折叠
@@ -484,7 +567,7 @@ const getCurrentTimestamp = () => {
         <div class="tool-content">
           <div class="tools-grid">
             <div
-              v-for="tool in toolCategories[0].tools"
+              v-for="tool in sortedTools"
               :key="tool.id"
               @click="selectTool(tool.id)"
               class="tool-card"
