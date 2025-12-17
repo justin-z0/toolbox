@@ -1317,6 +1317,12 @@ const getCurrentTimestamp = () => {
   padding: 24px;
   overflow-y: auto;
   background: #f8fafc;
+  max-height: calc(100vh - 120px);
+}
+
+.tool-content {
+  overflow-y: auto;
+  max-height: calc(100vh - 120px);
 }
 
 .tools-grid {
