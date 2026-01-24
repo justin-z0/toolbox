@@ -286,7 +286,7 @@ const deletePassword = async (app_name: string, account: string) => {
               <td>{{ item.app_name }}</td>
               <td>{{ item.account }}</td>
               <td class="password-cell">
-                <span>{{ item.password }}</span>
+                <span>********</span>
                 <button class="copy-btn" @click="handleCopyPassword(item.password)">复制</button>
               </td>
               <td>
