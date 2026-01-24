@@ -6,9 +6,8 @@ use tokio::sync::Mutex;
 // 账户信息结构体
 #[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
 pub struct AccountInfo {
-    pub id: i64,
-    pub website: String,
-    pub username: String,
+    pub app_name: String,
+    pub account: String,
     pub password: String,
 }
 
@@ -19,56 +18,54 @@ pub struct AppState {
 
 // 初始化数据库
 async fn init_database() -> Result<SqlitePool, sqlx::Error> {
-    // 使用内存数据库进行测试
+    // 使用内存数据库进行演示，避免文件权限问题
     let db_url = "sqlite::memory:";
-    
+
     println!("使用内存数据库: {}", db_url);
-    
+
     let pool = SqlitePool::connect(db_url).await?;
-    
+
     // 创建账户表
     sqlx::query(
         r#"
         CREATE TABLE IF NOT EXISTS accounts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            website TEXT NOT NULL,
-            username TEXT NOT NULL,
+            app_name TEXT NOT NULL,
+            account TEXT NOT NULL,
             password TEXT NOT NULL,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            PRIMARY KEY (app_name, account)
         )
         "#,
     )
     .execute(&pool)
     .await?;
-    
+
     // 插入一些示例数据（仅在表为空时）
     let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM accounts")
         .fetch_one(&pool)
         .await?;
-    
+
     if count.0 == 0 {
         let sample_accounts = vec![
-            ("https://github.com", "john_doe", "MySecurePassword123!"),
-            ("https://gmail.com", "john.doe@gmail.com", "AnotherPassword456@"),
-            ("https://stackoverflow.com", "johndoe", "StackOverflow789#"),
-            ("https://linkedin.com", "john-doe", "LinkedIn2023$"),
-            ("https://amazon.com", "johndoe123", "Shopping987%"),
-            ("https://netflix.com", "john_doe_viewer", "NetflixPass321^"),
+            ("GitHub", "john_doe", "MySecurePassword123!"),
+            ("Gmail", "john.doe@gmail.com", "AnotherPassword456@"),
+            ("Stack Overflow", "johndoe", "StackOverflow789#"),
+            ("LinkedIn", "john-doe", "LinkedIn2023$"),
+            ("Amazon", "johndoe123", "Shopping987%"),
+            ("Netflix", "john_doe_viewer", "NetflixPass321^"),
         ];
-        
-        for (website, username, password) in sample_accounts {
+
+        for (app_name, account, password) in sample_accounts {
             sqlx::query(
-                "INSERT INTO accounts (website, username, password) VALUES (?, ?, ?)"
+                "INSERT INTO accounts (app_name, account, password) VALUES (?, ?, ?)"
             )
-            .bind(website)
-            .bind(username)
+            .bind(app_name)
+            .bind(account)
             .bind(password)
             .execute(&pool)
             .await?;
         }
     }
-    
+
     Ok(pool)
 }
 
@@ -76,76 +73,100 @@ async fn init_database() -> Result<SqlitePool, sqlx::Error> {
 #[tauri::command]
 async fn get_all_accounts(state: State<'_, Mutex<AppState>>) -> Result<Vec<AccountInfo>, String> {
     let app_state = state.lock().await;
-    
+
     let accounts = sqlx::query_as::<_, AccountInfo>(
-        "SELECT id, website, username, password FROM accounts ORDER BY website"
+        "SELECT app_name, account, password FROM accounts ORDER BY app_name"
     )
     .fetch_all(&app_state.db)
     .await
     .map_err(|e| format!("查询数据库失败: {}", e))?;
-    
+
     Ok(accounts)
 }
 
 // Tauri 命令：添加新账户
 #[tauri::command]
 async fn add_account(
-    website: String,
-    username: String,
+    app_name: String,
+    account: String,
     password: String,
     state: State<'_, Mutex<AppState>>,
-) -> Result<i64, String> {
+) -> Result<(), String> {
     let app_state = state.lock().await;
-    
-    let result = sqlx::query(
-        "INSERT INTO accounts (website, username, password) VALUES (?, ?, ?)"
+
+    sqlx::query(
+        "INSERT OR REPLACE INTO accounts (app_name, account, password) VALUES (?, ?, ?)"
     )
-    .bind(&website)
-    .bind(&username)
+    .bind(&app_name)
+    .bind(&account)
     .bind(&password)
     .execute(&app_state.db)
     .await
     .map_err(|e| format!("插入数据失败: {}", e))?;
-    
-    Ok(result.last_insert_rowid())
+
+    Ok(())
 }
 
 // Tauri 命令：更新账户信息
 #[tauri::command]
 async fn update_account(
-    id: i64,
-    website: String,
-    username: String,
+    old_app_name: String,
+    old_account: String,
+    new_app_name: String,
+    new_account: String,
     password: String,
     state: State<'_, Mutex<AppState>>,
 ) -> Result<(), String> {
     let app_state = state.lock().await;
-    
-    sqlx::query(
-        "UPDATE accounts SET website = ?, username = ?, password = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
-    )
-    .bind(&website)
-    .bind(&username)
-    .bind(&password)
-    .bind(id)
-    .execute(&app_state.db)
-    .await
-    .map_err(|e| format!("更新数据失败: {}", e))?;
-    
+
+    // 首先检查是否需要更新主键
+    if old_app_name != new_app_name || old_account != new_account {
+        // 如果主键发生变化，先删除旧记录
+        sqlx::query("DELETE FROM accounts WHERE app_name = ? AND account = ?")
+            .bind(&old_app_name)
+            .bind(&old_account)
+            .execute(&app_state.db)
+            .await
+            .map_err(|e| format!("删除旧数据失败: {}", e))?;
+
+        // 然后插入新记录
+        sqlx::query("INSERT INTO accounts (app_name, account, password) VALUES (?, ?, ?)")
+            .bind(&new_app_name)
+            .bind(&new_account)
+            .bind(&password)
+            .execute(&app_state.db)
+            .await
+            .map_err(|e| format!("插入新数据失败: {}", e))?;
+    } else {
+        // 如果主键没有变化，直接更新密码
+        sqlx::query("UPDATE accounts SET password = ? WHERE app_name = ? AND account = ?")
+            .bind(&password)
+            .bind(&old_app_name)
+            .bind(&old_account)
+            .execute(&app_state.db)
+            .await
+            .map_err(|e| format!("更新数据失败: {}", e))?;
+    }
+
     Ok(())
 }
 
 // Tauri 命令：删除账户
 #[tauri::command]
-async fn delete_account(id: i64, state: State<'_, Mutex<AppState>>) -> Result<(), String> {
+async fn delete_account(
+    app_name: String,
+    account: String,
+    state: State<'_, Mutex<AppState>>,
+) -> Result<(), String> {
     let app_state = state.lock().await;
-    
-    sqlx::query("DELETE FROM accounts WHERE id = ?")
-        .bind(id)
+
+    sqlx::query("DELETE FROM accounts WHERE app_name = ? AND account = ?")
+        .bind(&app_name)
+        .bind(&account)
         .execute(&app_state.db)
         .await
         .map_err(|e| format!("删除数据失败: {}", e))?;
-    
+
     Ok(())
 }
 
