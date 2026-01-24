@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue';
+import { ref, reactive, onMounted, computed, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import { ask, message } from '@tauri-apps/plugin-dialog';
 
 // 定义组件的props和emit
 const props = defineProps<{
@@ -85,9 +86,12 @@ const loadPasswords = async () => {
     const result = await invoke<PasswordItem[]>('get_all_accounts');
     passwordList.splice(0, passwordList.length, ...result);
   } catch (error) {
-    console.error('加载密码失败:', error);
-    alert('加载密码失败: ' + (error as Error).message);
-  } finally {
+      console.error('加载密码失败:', error);
+      await message('加载密码失败: ' + (error as Error).message, {
+        title: '加载失败',
+        kind: 'error'
+      });
+    } finally {
     loading.value = false;
   }
 };
@@ -141,7 +145,10 @@ const closeForm = () => {
 // 保存密码
 const savePassword = async () => {
   if (!currentPassword.app_name || !currentPassword.account || !currentPassword.password) {
-    alert('请填写完整的密码信息');
+    await message('请填写完整的密码信息', {
+      title: '提示',
+      kind: 'info'
+    });
     return;
   }
 
@@ -168,13 +175,19 @@ const savePassword = async () => {
     closeForm();
   } catch (error) {
     console.error('保存密码失败:', error);
-    alert('保存密码失败: ' + (error as Error).message);
+    await message('保存密码失败: ' + (error as Error).message, {
+      title: '保存失败',
+      kind: 'error'
+    });
   }
 };
 
 // 删除密码
 const deletePassword = async (app_name: string, account: string) => {
-  if (confirm('确定要删除这个密码吗？')) {
+  if (await ask('确定要删除这个密码吗？', {
+    title: '确认删除',
+    kind: 'warning'
+  })) {
     try {
       await invoke('delete_account', {
         appName: app_name,
@@ -184,13 +197,15 @@ const deletePassword = async (app_name: string, account: string) => {
       await loadPasswords();
     } catch (error) {
       console.error('删除密码失败:', error);
-      alert('删除密码失败: ' + (error as Error).message);
+      await message('删除密码失败: ' + (error as Error).message, {
+        title: '删除失败',
+        kind: 'error'
+      });
     }
   }
 };
 
-// 添加缺失的watch导入
-import { watch } from 'vue';
+
 </script>
 
 <template>

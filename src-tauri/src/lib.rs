@@ -18,12 +18,14 @@ pub struct AppState {
 
 // 初始化数据库
 async fn init_database() -> Result<SqlitePool, sqlx::Error> {
-    // 使用内存数据库进行演示，避免文件权限问题
-    let db_url = "sqlite::memory:";
+    // 使用文件数据库，存储在应用数据目录
+    let mut db_path = std::env::current_dir().expect("Failed to get current directory");
+    db_path.push("toolbox.db");
+    let db_url = format!("sqlite:{}?mode=rwc", db_path.display());
 
-    println!("使用内存数据库: {}", db_url);
+    println!("使用文件数据库: {}", db_url);
 
-    let pool = SqlitePool::connect(db_url).await?;
+    let pool = SqlitePool::connect(&db_url).await?;
 
     // 创建账户表
     sqlx::query(
@@ -38,33 +40,6 @@ async fn init_database() -> Result<SqlitePool, sqlx::Error> {
     )
     .execute(&pool)
     .await?;
-
-    // 插入一些示例数据（仅在表为空时）
-    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM accounts")
-        .fetch_one(&pool)
-        .await?;
-
-    if count.0 == 0 {
-        let sample_accounts = vec![
-            ("GitHub", "john_doe", "MySecurePassword123!"),
-            ("Gmail", "john.doe@gmail.com", "AnotherPassword456@"),
-            ("Stack Overflow", "johndoe", "StackOverflow789#"),
-            ("LinkedIn", "john-doe", "LinkedIn2023$"),
-            ("Amazon", "johndoe123", "Shopping987%"),
-            ("Netflix", "john_doe_viewer", "NetflixPass321^"),
-        ];
-
-        for (app_name, account, password) in sample_accounts {
-            sqlx::query(
-                "INSERT INTO accounts (app_name, account, password) VALUES (?, ?, ?)"
-            )
-            .bind(app_name)
-            .bind(account)
-            .bind(password)
-            .execute(&pool)
-            .await?;
-        }
-    }
 
     Ok(pool)
 }
@@ -180,6 +155,7 @@ fn greet(name: &str) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // 同步初始化数据库
             let rt = tokio::runtime::Runtime::new().unwrap();
