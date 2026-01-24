@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 
 // 定义组件的props和emit
-const props = defineProps<{
+defineProps<{
   isActive: boolean;
 }>();
 
