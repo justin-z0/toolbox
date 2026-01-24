@@ -222,23 +222,23 @@ const deletePassword = async (app_name: string, account: string) => {
         <h3>密码设置</h3>
         <div class="settings-grid">
           <div class="setting-item">
-            <label>密码长度:</label>
+            <label>密码长度</label>
             <input type="number" v-model.number="passwordLength" min="4" max="128" />
           </div>
           <div class="setting-item">
-            <label>包含大写字母:</label>
+            <label>包含大写字母</label>
             <input type="checkbox" v-model="includeUppercase" />
           </div>
           <div class="setting-item">
-            <label>包含小写字母:</label>
+            <label>包含小写字母</label>
             <input type="checkbox" v-model="includeLowercase" />
           </div>
           <div class="setting-item">
-            <label>包含数字:</label>
+            <label>包含数字</label>
             <input type="checkbox" v-model="includeNumbers" />
           </div>
           <div class="setting-item">
-            <label>包含特殊字符:</label>
+            <label>包含特殊字符</label>
             <input type="checkbox" v-model="includeSpecialChars" />
           </div>
         </div>
@@ -410,8 +410,6 @@ const deletePassword = async (app_name: string, account: string) => {
 .setting-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .setting-item label {
