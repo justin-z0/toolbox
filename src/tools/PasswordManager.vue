@@ -73,6 +73,8 @@ const passwordList = reactive<PasswordItem[]>([]);
 const loading = ref(false);
 // 搜索关键词
 const searchKeyword = ref('');
+// 密码列表展开/折叠状态
+const isPasswordListExpanded = ref(false);
 
 // 过滤后的密码列表
 const filteredPasswords = computed(() => {
@@ -270,14 +272,18 @@ const deletePassword = async (app_name: string, account: string) => {
             v-model="searchKeyword"
             placeholder="搜索应用、账户或密码..."
             class="search-input"
+            :disabled="!isPasswordListExpanded"
           />
         </div>
         <div class="action-buttons">
-          <button class="action-btn" @click="openAddPasswordForm">添加密码</button>
+          <button class="action-btn" @click="openAddPasswordForm" :disabled="!isPasswordListExpanded">添加密码</button>
+          <button class="action-btn" @click="isPasswordListExpanded = !isPasswordListExpanded">
+            {{ isPasswordListExpanded ? '折叠列表' : '展开列表' }}
+          </button>
         </div>
       </div>
 
-      <div class="password-list">
+      <div class="password-list" v-if="isPasswordListExpanded">
         <table class="password-table">
           <thead>
             <tr>
