@@ -8,10 +8,6 @@ const props = defineProps<{
   isActive: boolean;
 }>();
 
-const emit = defineEmits<{
-  (e: 'copy', text: string): void;
-}>();
-
 // 密码生成工具状态
 const generatedPassword = ref('');
 const passwordLength = ref(12);
@@ -47,9 +43,21 @@ const generatePassword = () => {
   generatedPassword.value = password;
 };
 
+
 // 复制密码到剪贴板
 const handleCopyPassword = (text: string) => {
-  emit('copy', text);
+  try {
+    navigator.clipboard.writeText(text)
+    // 这里可以添加复制成功的提示
+  } catch (error) {
+    // 降级方案
+    const textArea = document.createElement('textarea')
+    textArea.value = text
+    document.body.appendChild(textArea)
+    textArea.select()
+    document.execCommand('copy')
+    document.body.removeChild(textArea)
+  }
 };
 
 // 密码管理功能
