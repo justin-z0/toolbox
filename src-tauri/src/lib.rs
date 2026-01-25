@@ -12,9 +12,17 @@ pub struct AppState {
 
 // 初始化数据库
 async fn init_database() -> Result<SqlitePool, sqlx::Error> {
-    // 使用文件数据库，存储在应用数据目录
-    let mut db_path = std::env::current_dir().expect("Failed to get current directory");
-    db_path.push("toolbox.db");
+    // 获取用户的 Home 目录
+    let home_dir = dirs::home_dir().expect("Failed to get home directory");
+
+    // 在 Home 目录下创建 .toolbox 隐藏目录
+    let toolbox_dir = home_dir.join(".toolbox");
+    if !toolbox_dir.exists() {
+        std::fs::create_dir_all(&toolbox_dir).expect("Failed to create .toolbox directory");
+    }
+
+    // 使用该目录下的 db.sqlite 文件作为数据库文件
+    let db_path = toolbox_dir.join("db.sqlite");
     let db_url = format!("sqlite:{}?mode=rwc", db_path.display());
 
     println!("使用文件数据库: {}", db_url);
