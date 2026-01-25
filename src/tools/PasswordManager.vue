@@ -73,9 +73,7 @@ const filteredPasswords = computed(() => {
   }
   const keyword = searchKeyword.value.toLowerCase();
   return passwordList.filter(item =>
-    item.app_name.toLowerCase().includes(keyword) ||
-    item.account.toLowerCase().includes(keyword) ||
-    item.password.toLowerCase().includes(keyword)
+    item.app_name.toLowerCase().includes(keyword)
   );
 });
 
